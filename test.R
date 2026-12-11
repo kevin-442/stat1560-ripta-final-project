@@ -2,12 +2,9 @@ library(tidyverse)
 library(lubridate)
 
 tz <- "America/New_York"
-
-trips <- trips %>%
-  mutate(
-    hour = hour(Start.Time), 
-    day_type  = case_when(
-        wday(Date) == (1 || 7) ~ "Weekend",
-        TRUE ~ "Weekday"
-    )
-  )
+# 
+# total_trips = nrow(trips)
+# total_trips
+# Count proportion of trips by each route's share of boarding
+# We can do demand-based distribution and equal distribution of trips
+# 
