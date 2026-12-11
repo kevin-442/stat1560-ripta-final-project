@@ -64,6 +64,13 @@ otp_trips <- otp %>%
     n_timepoints = n(),
     mean_delay_sec = mean(Delay.Sec, na.rm = TRUE),
     .groups = "drop"
+  ) %>% 
+  mutate (
+    Day.Type = case_when(
+      hour = hour(Start.Time), 
+      wday(Date) == (1 || 7) ~ "Weekend",
+      TRUE ~ "Weekday"
+  )
   )
 cat("OTP unique dated trips:", nrow(otp_trips), "\n")
 
@@ -83,7 +90,7 @@ trips <- otp_trips %>%
 
 # demand (boardings) and supply (trips) by route, day type, and time period
 route_period <- trips %>%
-  group_by(Route) %>%
+  group_by(Route, Day.Type) %>%
   summarise(
     Trips = n(),
     Trips.w.Data = sum(has_ridership_record),
