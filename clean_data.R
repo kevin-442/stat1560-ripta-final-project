@@ -4,7 +4,7 @@ library(lubridate)
 tz <- "America/New_York"
 
 # read ridership as text first so nothing gets mis-typed, blanks become NA
-rid_raw <- read_csv("~/Desktop/github/stat1560-ripta-final-project/ridership_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+rid_raw <- read_csv("~/GitHub/stat1560-ripta-final-project/data/ridership_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
 cat("Ridership raw rows:", nrow(rid_raw), "\n")
 
 # keep only the columns we need, then convert types and standardize Route
@@ -17,15 +17,14 @@ rid <- rid_raw %>%
     Trip = str_squish(Trip),
     Ride.Count = as.integer(Ride.Count)
   )
-rm(rid_raw)
 
-# how many missing values are in each key column
-rid %>% summarise(across(c(Ride.ID, Date, Route, Trip, Time, Ride.Count), ~ sum(is.na(.x)))) %>% print()
-
-# duplicate boarding IDs (should be 0) and Ride.Count values (should all be 1)
-cat("Duplicate Ride.IDs:", sum(duplicated(rid$Ride.ID)), "\n")
-print(table(rid$Ride.Count, useNA = "ifany"))
-print(range(rid$Date, na.rm = TRUE))
+# # how many missing values are in each key column
+# rid %>% summarise(across(c(Ride.ID, Date, Route, Trip, Time, Ride.Count), ~ sum(is.na(.x)))) %>% print()
+# 
+# # duplicate boarding IDs (should be 0) and Ride.Count values (should all be 1)
+# cat("Duplicate Ride.IDs:", sum(duplicated(rid$Ride.ID)), "\n")
+# print(table(rid$Ride.Count, useNA = "ifany"))
+# print(range(rid$Date, na.rm = TRUE))
 
 # drop rows missing a key, drop duplicate Ride.IDs
 rid_clean <- rid %>%
@@ -33,11 +32,10 @@ rid_clean <- rid %>%
   distinct(Ride.ID, .keep_all = TRUE) %>%
   filter(Ride.Count == 1)
 cat("Ridership rows kept:", nrow(rid_clean), "of", nrow(rid), "\n")
-rm(rid)
 
 # now the OTP file, same idea
-otp_raw <- read_csv("~/Desktop/github/stat1560-ripta-final-project/otp_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
-cat("OTP raw rows:", nrow(otp_raw), "\n")
+otp_raw <- read_csv("~/GitHub/stat1560-ripta-final-project/data/otp_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+# cat("OTP raw rows:", nrow(otp_raw), "\n")
 
 otp <- otp_raw %>%
   mutate(
@@ -48,10 +46,9 @@ otp <- otp_raw %>%
     Scheduled.Time = ymd_hms(Scheduled.Time, tz = tz, quiet = TRUE),
     Delay.Sec = as.numeric(Delay.Sec)
   )
-rm(otp_raw)
 
 otp %>% summarise(across(c(Date, Route, Trip, Stop.Sequence, Scheduled.Time), ~ sum(is.na(.x)))) %>% print()
-cat("Duplicate timepoint rows:", sum(duplicated(otp[, c("Date", "Route", "Trip", "Stop.Sequence")])), "\n")
+# cat("Duplicate timepoint rows:", sum(duplicated(otp[, c("Date", "Route", "Trip", "Stop.Sequence")])), "\n")
 
 # collapse many timepoint rows into one row per dated trip
 # the trip's start time is the scheduled time at Stop.Sequence 1
@@ -69,18 +66,17 @@ otp_trips <- otp %>%
     .groups = "drop"
   )
 cat("OTP unique dated trips:", nrow(otp_trips), "\n")
-rm(otp)
 
 # sum boardings up to the trip level so it matches the OTP level before joining
 rid_trips <- rid_clean %>%
   group_by(Date, Route, Trip) %>%
   summarise(Boardings = sum(Ride.Count, na.rm = TRUE), .groups = "drop")
 
-# every ridership trip should exist in OTP, this shows any that don't
-unmatched <- anti_join(rid_trips, otp_trips, by = c("Date", "Route", "Trip"))
-cat("Ridership trips with no OTP match:", nrow(unmatched), "\n")
+# # every ridership trip should exist in OTP, this shows any that don't
+# unmatched <- anti_join(rid_trips, otp_trips, by = c("Date", "Route", "Trip"))
+# cat("Ridership trips with no OTP match:", nrow(unmatched), "\n")
 
-# keep every scheduled trip; trips with no ridership rows get NA (unknown), not 0
+# keep every scheduled trip; trips with no ridership rows get NA
 trips <- otp_trips %>%
   left_join(rid_trips, by = c("Date", "Route", "Trip")) %>%
   mutate(has_ridership_record = !is.na(Boardings))
@@ -96,5 +92,5 @@ route_period <- trips %>%
     .groups = "drop"
   )
 
-write_csv(trips, "trips_clean.csv")
-write_csv(route_period, "route_period_summary.csv")
+# write_csv(trips, "trips_clean.csv")
+# write_csv(route_period, "route_period_summary.csv")
