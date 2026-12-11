@@ -77,7 +77,7 @@ cat("OTP unique dated trips:", nrow(otp_trips), "\n")
 # sum boardings up to the trip level so it matches the OTP level before joining
 rid_trips <- rid_clean %>%
   group_by(Date, Route, Trip) %>%
-  summarise(Boardings = sum(Ride.Count), .groups = "drop")
+  summarise(Boardings = sum(Ride.Count, na.rm = TRUE), .groups = "drop")
 
 # # every ridership trip should exist in OTP, this shows any that don't
 # unmatched <- anti_join(rid_trips, otp_trips, by = c("Date", "Route", "Trip"))
