@@ -1,2 +1,4 @@
 # Too large to commit?
 *.csv
+
+data/
