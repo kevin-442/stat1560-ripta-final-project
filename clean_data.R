@@ -4,7 +4,7 @@ library(lubridate)
 tz <- "America/New_York"
 
 # read ridership as text first so nothing gets mis-typed, blanks become NA
-rid_raw <- read_csv("~/GitHub/stat1560-ripta-final-project/data/ridership_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+rid_raw <- read_csv("~/Desktop/github/stat1560-ripta-final-project/ridership_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
 cat("Ridership raw rows:", nrow(rid_raw), "\n")
 
 # keep only the columns we need, then convert types and standardize Route
@@ -34,7 +34,7 @@ rid_clean <- rid %>%
 cat("Ridership rows kept:", nrow(rid_clean), "of", nrow(rid), "\n")
 
 # now the OTP file, same idea
-otp_raw <- read_csv("~/GitHub/stat1560-ripta-final-project/data/otp_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+otp_raw <- read_csv("~/Desktop/github/stat1560-ripta-final-project/otp_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
 # cat("OTP raw rows:", nrow(otp_raw), "\n")
 
 otp <- otp_raw %>%
@@ -66,9 +66,9 @@ otp_trips <- otp %>%
     .groups = "drop"
   ) %>% 
   mutate (
+    hour = hour(Start.Time),
     Day.Type = case_when(
-      hour = hour(Start.Time), 
-      wday(Date) == (1 || 7) ~ "Weekend",
+      wday(Date) %in% c(1, 7) ~ "Weekend",
       TRUE ~ "Weekday"
   )
   )
