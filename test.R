@@ -59,7 +59,7 @@ for (group in seq_len(nrow(groups))) {
   
   # expected boardings per day for each route
   weight <- sapply(routes, function(r) sum(this$demand_per_day[this$Route == r]))
-
+  
   # demand-based split with a floor of 1
   if (sum(weight) == 0) {
     demand <- even
