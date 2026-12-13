@@ -1,0 +1,61 @@
+# Final Project
+
+## RIPTA Bus Trip Allocation
+
+Public transit agencies have a limited number of bus trips to divide among their routes. Where those trips go affects how long riders wait and how crowded buses are.
+
+One thing to consider is how to balance  demand and coverage. Sending more trips to busy routes serves more riders, but can leave riders on quieter routes with less frequent service.
+
+One simple approach is to divide trips equally among routes. Another is to divide them in proportion to boardings.
+
+This repository compares these approaches for Rhode Island Public Transit Authority (RIPTA) routes, currently using simulated ridership and on-time performance data. For each day type and hour, we keep the total number of trips the same and divide them using three plans:
+
+- `current`: average scheduled trips per day, rounded to a whole number.
+- `equal`: trips split as evenly as possible across routes.
+- `proportional`: one trip per route, then the rest split by share of boardings.
+
+We then simulate rider arrivals on 100 weekdays and compare wait times, riders boarding each bus and missed riders across the plans.
+
+## Repository Structure
+
+- clean_data.R: cleans the raw data and joins it into one row per scheduled trip
+- analysis.R: trip allocation, simulation and comparison of plans
+- ridership_simulated_january.csv: simulated boardings
+- otp_simulated_january.csv: simulated on-time performance
+- README.md
+
+## Functions
+
+`clean_data.R`
+
+- This script has no functions. It produces `trips` (one row per dated trip) and `route_period` (boardings per trip by route and day type).
+
+`analysis.R`
+
+- `route_info()` calculates average trips and boardings per day for each route, day type and hour
+- `make_schedule()` spaces each route's trips evenly within the hour for one plan
+- `draw_passengers()` simulates one day of rider arrivals
+- `score_plan()` assigns riders to the next bus on their route and calculates wait, boarding and missed-rider measures
+- `simulate_waits()` runs `score_plan()` for each plan over many simulated days, using the same riders for every plan
+
+## Set up your environment
+
+Run this code to install necessary packages:
+
+```r
+install.packages("tidyverse")
+```
+
+Update the file paths in `clean_data.R` to where your data files are:
+
+```r
+rid_raw <- read_csv("ridership_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+otp_raw <- read_csv("otp_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+```
+
+To run the analysis, open the project in RStudio and run
+
+```r
+source("clean_data.R")
+source("analysis.R", print.eval = TRUE)
+```
