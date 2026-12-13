@@ -116,3 +116,36 @@ test_that("draw_passengers puts riders in the right route and hour", {
   h <- tibble(Route = "A", hour = 8, demand_per_day = 0)
   expect_equal(nrow(draw_passengers(h, "A")), 0)
 })
+
+test_that("score_plan works as intended", {
+  # === Calculations by hand === #
+  # route A (rid 1) buses at 8:30 and 9:30
+  # route B (rid 2) bus at 8:30
+  schedule <- data.frame(rid = c(1, 1, 2), key = c(1008.5, 1009.5, 2008.5))
+  
+  # five riders:
+  #  1. A at 8:00 -> takes the 8:30 bus, waits 30 min
+  #  2. A at 9:00 -> takes the 9:30 bus, waits 30 min
+  #  3. A at 9:45 -> no more A buses (the next bus is route B's) -> missed
+  #  4. B at 8:15 -> takes the 8:30 bus, waits 15 min
+  #  5. B at 8:45 -> B's only bus already left -> missed
+  passengers <- data.frame(rid = c(1, 1, 1, 2, 2),
+                key = c(1008.0, 1009.0, 1009.75, 2008.25, 2008.75))
+  scores <- score_plan(passengers, schedule)
+  
+  expect_equal(scores$num_pass, 5)
+  expect_equal(scores$missed, 2)
+  expect_equal(scores$mean_wait, 25) # (30 + 30 + 15) / 3
+  expect_equal(scores$max_load, 1) # each bus carried one rider
+  expect_equal(scores$sd_load, 0)
+  
+  # riders sharing buses 
+  schedule2 <- data.frame(rid = c(1, 1), key = c(1008.5, 1009.5))
+  passengers2 <- data.frame(rid = c(1, 1, 1), key = c(1008.0, 1008.25, 1009.0))
+  scores2 <- score_plan(passengers2, schedule2)
+  
+  expect_equal(scores2$missed, 0)
+  expect_equal(scores2$max_load, 2) # first bus carries two riders
+  expect_equal(scores2$mean_wait, (30 + 15 + 30) / 3) # 8:00 -> 30, 8:15 -> 15, 9:00 -> 30
+  expect_equal(scores2$sd_load, sd(c(2, 1)))
+})
