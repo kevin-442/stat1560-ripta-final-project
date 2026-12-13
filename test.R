@@ -92,13 +92,13 @@ for (group in seq_len(nrow(groups))) {
   }
 }
 
-allocation
+# allocation
 
 # one row per route-hour, one column per plan
 info <- allocation %>%
   pivot_wider(names_from = plan, values_from = trips)
 
-info
+# info
 
 # check to see if allocations all have the same number of buses 
 check <- info %>%
@@ -128,7 +128,7 @@ make_schedule <- function(info, day_type, plan, routes) {
 
 make_schedule(info, "Weekday", "equal", sort(unique(info$Route)))
 
-draw_passengers <- function(h, routes) {
+draw_passengers <- function(h, routes) { # h is filtered to 1 day type
   # generates number of passengers for every row based off the demand per day
   n <- rpois(nrow(h), h$demand_per_day) 
   idx <- rep(seq_len(nrow(h)), n)
@@ -140,25 +140,30 @@ draw_passengers <- function(h, routes) {
     mutate(key = rid * 1000 + t) # orders the arrival of passengers 
 }
 
-# === Work in Progress ==== 
-
 score_plan <- function(passengers, bus_sched) {
   num_bus <- nrow(bus_sched)
-  nxt <- findInterval(passengers$key, bus_sched$key) + 1
-  j <- pmin(nxt, num_bus)
-  ok <- nxt <= num_bus & bus_sched$rid[j] == passengers$rid
+  next_bus <- findInterval(passengers$key, bus_sched$key) + 1
+  
+  j <- pmin(next_bus, num_bus) 
+  # we miss the bus if the next bus is after the last bus (num_bus)
+  # or if next_bus isn't on their own route
+  catch_bus <- (next_bus <= num_bus) & (bus_sched$rid[j] == passengers$rid)
+  
+  # minutes a passenger had to wait
   wait_min <- (bus_sched$key[j] - passengers$key) * 60
-  loads <- tabulate(nxt[ok], nbins = num_bus)     # passengers boarding each bus
-  tibble(n_pax = nrow(passengers),
-         missed = sum(!ok),
-         mean_wait = mean(wait_min[ok]),
-         p90_wait = unname(quantile(wait_min[ok], 0.9)),
-         p90_load = unname(quantile(loads, 0.9)),
-         max_load = max(loads),
-         sd_load = sd(loads))
+  
+  loads <- tabulate(next_bus[catch_bus], nbins = num_bus) # passengers boarding each bus
+  
+  data.frame(
+    num_pass = nrow(passengers),
+    missed = sum(!catch_bus),
+    mean_wait = mean(wait_min[catch_bus]),
+    p90_wait = unname(quantile(wait_min[catch_bus], 0.9)),
+    max_load = max(loads),
+    sd_load = sd(loads))
 }
 
-## check later ## 
+# === Work in Progress ==== 
 
 simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
                            plan_names = c("current", "equal", "proportional")) {
@@ -177,6 +182,7 @@ simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
   results
 }
 
+## check later ## 
 
 trips_per_hour <- trips %>%
   count(Day.Type, hour) %>%
@@ -207,8 +213,8 @@ sims <- simulate_waits(info, day_type = "Weekday", n_days = 100)
 sims %>%
   group_by(plan) %>%
   summarise(mean_wait = mean(mean_wait), p90_wait = mean(p90_wait),
-            p90_load = mean(p90_load), max_load = mean(max_load),
-            sd_load = mean(sd_load), missed = mean(missed))
+            max_load = mean(max_load),sd_load = mean(sd_load), 
+            missed = mean(missed))
 
 # paired comparison on the same days, like your Week 12 t.test
 paired <- sims %>%
