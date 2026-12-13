@@ -84,7 +84,7 @@ for (group in seq_len(nrow(groups))) {
   for (placement in names(placements)) {
     allocation <- rbind(allocation, data.frame(
       Day.Type = groups$Day.Type[group],
-      hour = groups$hour[group],
+      hour = groups$hour[group], 
       Route = routes,
       plan = placement,
       trips = as.numeric(placements[[placement]]),
@@ -100,7 +100,7 @@ info <- allocation %>%
 
 info
 
-# check to see if  test
+# check to see if allocations all have the same number of buses 
 check <- info %>%
   group_by(Day.Type, hour) %>%
   summarise(current_total = sum(current),
@@ -108,45 +108,48 @@ check <- info %>%
             proportional_total = sum(proportional),
             .groups = "drop")
 
-check
-
 all(check$equal_total == check$current_total) # should be true
 all(check$proportional_total == check$current_total) # should be true
 
-min(info$equal, info$proportional) # floor should be 1
-
-# === Work in Progress ==== 
+min(info$equal, info$proportional) # check that minimum buses should be 1
 
 make_schedule <- function(info, day_type, plan, routes) {
   info %>%
     filter(Day.Type == day_type) %>%
-    transmute(Route, hour, n = .data[[plan]]) %>%
-    filter(n > 0) %>%
+    mutate(Route, hour, n = .data[[plan]]) %>%
     uncount(n, .remove = FALSE, .id = "k") %>%
-    mutate(time = hour + (k - 0.5) / n,
+    
+    # equally distributes the buses within the hour, based on the number of bus
+    mutate(time = hour + (k - 0.5) / n, 
            rid = match(Route, routes),
-           key = rid * 1000 + time) %>% 
+           key = rid * 1000 + time) %>% # sorts all buses from all routes
     arrange(key)
 }
 
+make_schedule(info, "Weekday", "equal", sort(unique(info$Route)))
+
 draw_passengers <- function(h, routes) {
-  n <- rpois(nrow(h), h$demand_per_day)
+  # generates number of passengers for every row based off the demand per day
+  n <- rpois(nrow(h), h$demand_per_day) 
   idx <- rep(seq_len(nrow(h)), n)
+  
   tibble(rid = match(h$Route[idx], routes),
+         # each passenger in an hour is randomly distributed (uniform) across the hour
          t = h$hour[idx] + runif(length(idx))) %>%
-    mutate(key = rid * 1000 + t)
+    
+    mutate(key = rid * 1000 + t) # orders the arrival of passengers 
 }
 
-## check later ## 
+# === Work in Progress ==== 
 
-score_plan <- function(pax, sched) {
-  nb <- nrow(sched)
-  nxt <- findInterval(pax$key, sched$key) + 1
-  j <- pmin(nxt, nb)
-  ok <- nxt <= nb & sched$rid[j] == pax$rid
-  wait_min <- (sched$key[j] - pax$key) * 60
-  loads <- tabulate(nxt[ok], nbins = nb)     # passengers boarding each bus
-  tibble(n_pax = nrow(pax),
+score_plan <- function(passengers, bus_sched) {
+  num_bus <- nrow(bus_sched)
+  nxt <- findInterval(passengers$key, bus_sched$key) + 1
+  j <- pmin(nxt, num_bus)
+  ok <- nxt <= num_bus & bus_sched$rid[j] == passengers$rid
+  wait_min <- (bus_sched$key[j] - passengers$key) * 60
+  loads <- tabulate(nxt[ok], nbins = num_bus)     # passengers boarding each bus
+  tibble(n_pax = nrow(passengers),
          missed = sum(!ok),
          mean_wait = mean(wait_min[ok]),
          p90_wait = unname(quantile(wait_min[ok], 0.9)),
@@ -154,6 +157,8 @@ score_plan <- function(pax, sched) {
          max_load = max(loads),
          sd_load = sd(loads))
 }
+
+## check later ## 
 
 simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
                            plan_names = c("current", "equal", "proportional")) {
