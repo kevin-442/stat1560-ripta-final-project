@@ -33,7 +33,7 @@ test_that("route_info computes trips and boardings per day", {
   expect_equal(weekend$demand_per_day, 7) # 8 boardings / 1 day
 })
 
-test_that("equal_split divides trips evenly ", {
+test_that("equal_split divides trips evenly", {
   test1 <- equal_split(3, c("A", "B", "C"))
   expect_equal(sum(test1), 3)
   expect_equal(as.numeric(test1), c(1, 1, 1)) # divides evenly between 3 routes
@@ -77,3 +77,23 @@ test_that("demand_split works properly (floor, weight-based splitting, e.t.c)", 
   # one route
   expect_equal(as.numeric(demand_split(4, "A", c(A = 9), equal_split(4, "A"))), 4)
 })
+
+test_that("make_schedule spaces trips evenly inside an hour", {
+  info <- data.frame(Day.Type = "Weekday", hour = 8, Route = c("A", "B"),
+                     current = c(1, 3), equal = c(2, 2), proportional = c(3, 1))
+  schedule <- make_schedule(info, "Weekday", "proportional", routes = c("A", "B"))
+  
+  expect_equal(nrow(schedule), 4) # 4 total buses
+  
+  # route A, 3 trips: 8 + (k - 0.5)/3 = 8:10, 8:30, 8:50
+  expect_equal(schedule$time[schedule$Route == "A"], 8 + c(0.5, 1.5, 2.5) / 3)
+  
+  # route B, 1 trip: middle of the hour, 8:30
+  expect_equal(schedule$time[schedule$Route == "B"], 8.5)
+  
+  # route numbers follow the routes argument and keys are sorted
+  expect_equal((schedule$rid[schedule$Route == "B"]), 2)
+  expect_true(!is.unsorted(schedule$key))
+})
+
+

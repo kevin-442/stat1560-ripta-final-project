@@ -71,16 +71,18 @@ score_plan <- function(passengers, bus_sched) {
 #'    of buses, and a allocation proportional to the demand at each Route during
 #'    each hour of the day (separated by day type)
 #' 
-#' @returm ... 
+#' @return ... 
 simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
                            plan_names = c("current", "equal", "proportional")) {
   routes <- sort(unique(info$Route))
   h <- filter(info, Day.Type == day_type)
   schedules <- lapply(setNames(plan_names, plan_names),
                       function(p) make_schedule(info, day_type, p, routes))
+  
   results <- data.frame()
   for (day in seq_len(n_days)) {
     passengers <- draw_passengers(h, routes)
+    
     for (p in plan_names) {
       results <- rbind(results,
                        data.frame(day = day,
