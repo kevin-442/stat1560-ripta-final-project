@@ -32,3 +32,48 @@ test_that("route_info computes trips and boardings per day", {
   expect_equal(weekend$trips_per_day, 1) # 1 trip / 1 day
   expect_equal(weekend$demand_per_day, 7) # 8 boardings / 1 day
 })
+
+test_that("equal_split divides trips evenly ", {
+  test1 <- equal_split(3, c("A", "B", "C"))
+  expect_equal(sum(test1), 3)
+  expect_equal(as.numeric(test1), c(1, 1, 1)) # divides evenly between 3 routes
+  
+  test2 <- equal_split(5, "A")
+  expect_equal(sum(test2), 5)
+  expect_equal(as.numeric(test2), 5) # only one route
+  
+  test3 <- equal_split(10, c("A", "B", "C"))
+  expect_equal(sum(test3), 10)
+  expect_equal(sort(as.numeric(test3), decreasing = TRUE), c(4, 3, 3)) # Extra buses get added to first routes
+  expect_equal(names(test3), c("A", "B", "C"))
+})
+
+test_that("demand_split works properly (floor, weight-based splitting, e.t.c)", {
+  # fleet of size 10, 3 routes, demands 60, 30, 10
+  # Everybody gets at least 1, so we distribute 10 - 3 = 7 buses
+  
+  # The weights are 60/100, 30/100, 10/100 --- multiply all by 7
+  # Distributed to 420/100, 210/100, 70/100 -> 4.2, 2.1, 0.7
+  
+  # Round down: 4, 2, 0 (6 buses used). The leftover trip goes to the largest remainder 
+  # The largest remainder is (0.7, route C), so they get another bus
+  # Add the floor of 1 back -> 5, 3, 2
+  test1 <- demand_split(10, c("A", "B", "C"),
+                        weight = c(A = 60, B = 30, C = 10),
+                        fallback = equal_split(10, c("A", "B", "C")))
+  expect_equal(as.numeric(test1), c(5, 3, 2))
+  
+  ### zero demand and one route ###
+  routes <- c("A", "B", "C")
+  fb <- equal_split(7, routes)
+  
+  # no demand anywhere, falls back to the equal split
+  expect_equal(demand_split(7, routes, c(A = 0, B = 0, C = 0), fb), fb)
+  
+  # a route with zero demand still gets its floor of 1
+  out <- demand_split(7, routes, c(A = 10, B = 0, C = 0), fb)
+  expect_equal(as.numeric(out), c(5, 1, 1))
+  
+  # one route
+  expect_equal(as.numeric(demand_split(4, "A", c(A = 9), equal_split(4, "A"))), 4)
+})

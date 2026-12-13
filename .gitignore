@@ -2,3 +2,7 @@
 *.csv
 
 data/
+
+.DS_Store
+
+.Rhistory
