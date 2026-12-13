@@ -61,7 +61,6 @@ otp_trips <- otp %>%
     Direction = first(Direction),
     RunId = first(RunId),
     Start.Time = first(Scheduled.Time),
-    End.Time = last(Scheduled.Time), 
     n_timepoints = n(),
     mean_delay_sec = mean(Delay.Sec, na.rm = TRUE),
     .groups = "drop"

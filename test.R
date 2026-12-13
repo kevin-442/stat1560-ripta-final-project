@@ -16,6 +16,17 @@ library(lubridate)
 
 # Optimal can be determined by highest number of boardings per trip (i guess)?
 
+#' Find the amount of trips and boarding per day for each route and day type 
+#' during a every hour of the day. 
+#' 
+#' @description 
+#'
+#' @param trips The cleaned trip data we get from clean_data.R, containing all 
+#'    the variables we will be working with
+#' 
+#' @return A dataframe with the day type (Weekday or Weekend), number of 
+#'    trips during that hour, number of boardings, trips per day (during the 
+#'    hour), and demand per day for every Route and hour combination
 route_info <- function (trips) {
   num_days <- trips %>% distinct(Date, Day.Type) %>% count(Day.Type, name = "n_days")
   
@@ -27,7 +38,7 @@ route_info <- function (trips) {
     left_join(num_days, by = "Day.Type") %>%
     mutate(trips_per_day = num_trips / n_days, # the supply
            demand_per_day = boardings / n_days, # the demand
-           avg_per_trip = demand_per_day / trips_per_day)
+    ) 
 }
 
 route_info(trips)
@@ -59,7 +70,7 @@ for (group in seq_len(nrow(groups))) {
   
   # expected boardings per day for each route
   weight <- sapply(routes, function(r) sum(this$demand_per_day[this$Route == r]))
-
+  
   # demand-based split with a floor of 1
   if (sum(weight) == 0) {
     demand <- even
@@ -165,6 +176,20 @@ score_plan <- function(passengers, bus_sched) {
 
 # === Work in Progress ==== 
 
+#' ... [finish]
+#' 
+#' @description ... 
+#'
+#' @param info A dataframe containing the demand per day and number of buses 
+#'    allocated by different plans for every Route, hour, and day type
+#' @param day_type The day type we want to look at, Weekday (default) or Weekend
+#' @param n_days The number of days we want to simulate, positive integer
+#' @param plan_names A list of the name of the allocation plans we want to simulate.
+#'    By default, the plans are the current allocation of buses, an equal allocation
+#'    of buses, and a allocation proportional to the demand at each Route during
+#'    each hour of the day (separated by day type)
+#' 
+#' @returm ... 
 simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
                            plan_names = c("current", "equal", "proportional")) {
   routes <- sort(unique(info$Route))
@@ -184,28 +209,11 @@ simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
 
 ## check later ## 
 
-trips_per_hour <- trips %>%
-  count(Day.Type, hour) %>%
-  left_join(distinct(trips, Date, Day.Type) %>% count(Day.Type, name = "n_days"),
-            by = "Day.Type") %>%
-  mutate(trips_per_day = n / n_days)
-
-# Proxy for buses on the road: runs in progress each hour (a run is a
-# driver/vehicle assignment, so this is "runs", not an official bus count)
-runs <- trips %>%
-  group_by(Date, Day.Type, RunId) %>%
-  summarise(run_start = min(Start.Time), run_end = max(End.Time), .groups = "drop")
-
-midnight <- force_tz(as_datetime(runs$Date), "America/New_York")
-runs$s <- as.numeric(difftime(runs$run_start, midnight, units = "hours"))
-runs$e <- as.numeric(difftime(runs$run_end, midnight, units = "hours"))
-
-runs_in_service <- runs %>%
-  crossing(hr = 0:29) %>%
-  filter(s < hr + 1, e >= hr) %>%
-  count(Date, Day.Type, hr, name = "runs") %>%
-  group_by(Day.Type, hr) %>%
-  summarise(avg_runs = mean(runs), max_runs = max(runs), .groups = "drop")
+# trips_per_hour <- trips %>%
+#   count(Day.Type, hour) %>%
+#   left_join(distinct(trips, Date, Day.Type) %>% count(Day.Type, name = "n_days"),
+#             by = "Day.Type") %>%
+#   mutate(trips_per_day = n / n_days)
 
 set.seed(1560)
 sims <- simulate_waits(info, day_type = "Weekday", n_days = 100)
@@ -213,12 +221,19 @@ sims <- simulate_waits(info, day_type = "Weekday", n_days = 100)
 sims %>%
   group_by(plan) %>%
   summarise(mean_wait = mean(mean_wait), p90_wait = mean(p90_wait),
-            max_load = mean(max_load),sd_load = mean(sd_load), 
+            max_load = mean(max_load), sd_load = mean(sd_load), 
             missed = mean(missed))
 
-# paired comparison on the same days, like your Week 12 t.test
+# paired comparison on the same days, difference between current and proportional
 paired <- sims %>%
   select(day, plan, mean_wait) %>%
   pivot_wider(names_from = plan, values_from = mean_wait) %>%
   mutate(diff = current - proportional)
+t.test(paired$diff)
+
+# paired comparison on the same days, difference between equal and proportional allocation
+paired <- sims %>%
+  select(day, plan, mean_wait) %>%
+  pivot_wider(names_from = plan, values_from = mean_wait) %>%
+  mutate(diff = equal - proportional)
 t.test(paired$diff)
