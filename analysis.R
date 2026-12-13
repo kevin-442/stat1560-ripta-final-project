@@ -30,26 +30,3 @@ plot_paired_diff(sims, "current", "proportional")
 plot_paired_diff(sims, "greedy", "proportional")
 plot_allocation(info)
 ggsave("figures/metrics.png", plot_metrics(sims), width = 9, height = 6)
-
-# sims %>%
-#   group_by(plan) %>%
-#   summarise(mean_wait = mean(mean_wait), p90_wait = mean(p90_wait),
-#             max_load = mean(max_load), sd_load = mean(sd_load),
-#             missed = mean(missed))
-# 
-#   paired comparison on the same days: current vs proportional
-#   paired <- sims %>%
-#   select(day, plan, mean_wait) %>%
-#   pivot_wider(names_from = plan, values_from = mean_wait) %>%
-#   mutate(diff = current - proportional)
-# t.test(paired$diff)
-# 
-# # equal vs proportional
-# paired <- sims %>%
-#   select(day, plan, mean_wait) %>%
-#   pivot_wider(names_from = plan, values_from = mean_wait) %>%
-#   mutate(diff = equal - proportional)
-# t.test(paired$diff)
-# 
-# check(info)
-# sims %>% group_by(plan) %>% summarise(across(c(mean_wait, p90_wait, max_load, sd_load, missed), mean))
