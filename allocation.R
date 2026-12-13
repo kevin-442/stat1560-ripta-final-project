@@ -16,17 +16,20 @@ library(lubridate)
 
 # Optimal can be determined by highest number of boardings per trip (i guess)?
 
-#' Find the amount of trips and boarding per day for each route and day type 
-#' during a every hour of the day. 
+#' Summarize trips and boardings by route, day type, and hour
 #' 
-#' @description 
+#' @description Counts scheduled trips and boardings for each route, day type, 
+#'    and hour, and converts those totals into average daily values
 #'
 #' @param trips The cleaned trip data we get from clean_data.R, containing all 
-#'    the variables we will be working with
+#'    the variables we will be working with (Date, Route, Trip,
+#'    Day.Type, hour, and Boardings)
 #' 
-#' @return A dataframe with the day type (Weekday or Weekend), number of 
-#'    trips during that hour, number of boardings, trips per day (during the 
-#'    hour), and demand per day for every Route and hour combination
+#' @return A dataframe with one row per every Route, Day.Type, and hour
+#'    combination. Each row will contain the variables we grouped by and 
+#'    the number of trips (num_trips), the number of boardings (boardings), the
+#'    number of days (n_days), the number of trips per day, and the number of 
+#'    boardings per day (demand_per_day)
 route_info <- function (trips) {
   num_days <- trips %>% 
     distinct(Date, Day.Type) %>% 
@@ -45,11 +48,16 @@ route_info <- function (trips) {
 
 # route_info(trips)
 
-
-#' Building the placement table
+#' Allocate trips across routes (using set different methods)
 #' 
-#' parameters
-
+#' @description Builds a route by hour allocation table for the current, equal,
+#'    proportional, and greedy allocation plans within each day type
+#'
+#' @param trips The trip data we get after cleaning (input to route_info)
+#' 
+#' @return A dataframe with one row per route, day type, and hour. Each row will
+#'   contain Day.Type, hour, Route, and demand_per_day, along with one column
+#'   for each allocation plan we decide to use (number of buses given by plan)
 allocate_buses <- function(trips) {
   info <- route_info(trips) %>%
     mutate(current = round(trips_per_day)) %>%
