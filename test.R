@@ -96,4 +96,23 @@ test_that("make_schedule spaces trips evenly inside an hour", {
   expect_true(!is.unsorted(schedule$key))
 })
 
-
+test_that("draw_passengers puts riders in the right route and hour", {
+  h <- data.frame(Route = c("A", "B"), hour = c(8, 9), demand_per_day = c(50, 10))
+  
+  set.seed(1560)
+  p <- draw_passengers(h, routes = c("A", "B"))
+  
+  # all rows are there
+  expect_named(p, c("rid", "t", "key"))
+  expect_true(all(p$rid %in% 1:2))
+  
+  # route A riders arrive during hour 8, route B riders during hour 9
+  expect_true(all(p$t[p$rid == 1] >= 8 & p$t[p$rid == 1] < 9))
+  expect_true(all(p$t[p$rid == 2] >= 9 & p$t[p$rid == 2] < 10))
+  
+  expect_equal(p$key, p$rid * 1000 + p$t)
+  
+  # 0 demand gets 0 passengers 
+  h <- tibble(Route = "A", hour = 8, demand_per_day = 0)
+  expect_equal(nrow(draw_passengers(h, "A")), 0)
+})
