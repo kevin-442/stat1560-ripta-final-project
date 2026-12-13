@@ -15,6 +15,11 @@ make_schedule <- function(info, day_type, plan, routes) {
 
 # make_schedule(info, "Weekday", "equal", sort(unique(info$Route)))
 
+# ' Simulate one day of passengers
+#' 
+#' 
+#' stuff
+
 draw_passengers <- function(h, routes) { # h is filtered to 1 day type
   # generates number of passengers for every row based off the demand per day
   n <- rpois(nrow(h), h$demand_per_day) 
@@ -26,6 +31,9 @@ draw_passengers <- function(h, routes) { # h is filtered to 1 day type
     
     mutate(key = rid * 1000 + t) # orders the arrival of passengers 
 }
+
+#' score one plan's schedule against one day of passengers
+#' 
 
 score_plan <- function(passengers, bus_sched) {
   num_bus <- nrow(bus_sched)
@@ -71,16 +79,33 @@ simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
   schedules <- lapply(setNames(plan_names, plan_names),
                       function(p) make_schedule(info, day_type, p, routes))
   results <- data.frame()
-  for (day in 1:n_days) {
-    passenegers <- draw_passengers(h, routes)
+  for (day in seq_len(n_days)) {
+    passengers <- draw_passengers(h, routes)
     for (p in plan_names) {
       results <- rbind(results,
-                       data.frame(day = day, 
-                                  plan = p, 
-                                  score_plan(passenegers, schedules[[p]])))
+                       data.frame(day = day,
+                                  plan = p,
+                                  score_plan(passengers, schedules[[p]])))
     }
   }
   results
+}
+
+# average each metric by plan
+summarise_sims <- function(sims) {
+  sims %>%
+    group_by(plan) %>%
+    summarise(across(c(mean_wait, p90_wait, max_load, sd_load, missed), mean),
+              .groups = "drop")
+}
+
+# paired t-test of mean wait between two plans
+compare_plans <- function(sims, plan_a, plan_b) {
+  paired <- sims %>%
+    select(day, plan, mean_wait) %>%
+    pivot_wider(names_from = plan, values_from = mean_wait) %>%
+    mutate(diff = .data[[plan_a]] - .data[[plan_b]])
+  t.test(paired$diff)
 }
 
 ## check later ## 
