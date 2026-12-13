@@ -32,6 +32,7 @@ route_info <- function (trips) {
 
 route_info(trips)
 
+
 # building the placement table
 info <- route_info(trips) %>%
   mutate(current = round(trips_per_day)) %>%
@@ -109,8 +110,104 @@ check <- info %>%
 
 check
 
-all(check$equal_total == check$current_total)
-all(check$proportional_total == check$current_total)
+all(check$equal_total == check$current_total) # should be true
+all(check$proportional_total == check$current_total) # should be true
 
 min(info$equal, info$proportional) # floor should be 1
 
+# === Work in Progress ==== 
+
+make_schedule <- function(info, day_type, plan, routes) {
+  info %>%
+    filter(Day.Type == day_type) %>%
+    transmute(Route, hour, n = .data[[plan]]) %>%
+    filter(n > 0) %>%
+    uncount(n, .remove = FALSE, .id = "k") %>%
+    mutate(time = hour + (k - 0.5) / n,
+           rid = match(Route, routes),
+           key = rid * 1000 + time) %>% 
+    arrange(key)
+}
+
+draw_passengers <- function(h, routes) {
+  n <- rpois(nrow(h), h$demand_per_day)
+  idx <- rep(seq_len(nrow(h)), n)
+  tibble(rid = match(h$Route[idx], routes),
+         t = h$hour[idx] + runif(length(idx))) %>%
+    mutate(key = rid * 1000 + t)
+}
+
+## check later ## 
+
+score_plan <- function(pax, sched) {
+  nb <- nrow(sched)
+  nxt <- findInterval(pax$key, sched$key) + 1
+  j <- pmin(nxt, nb)
+  ok <- nxt <= nb & sched$rid[j] == pax$rid
+  wait_min <- (sched$key[j] - pax$key) * 60
+  loads <- tabulate(nxt[ok], nbins = nb)     # passengers boarding each bus
+  tibble(n_pax = nrow(pax),
+         missed = sum(!ok),
+         mean_wait = mean(wait_min[ok]),
+         p90_wait = unname(quantile(wait_min[ok], 0.9)),
+         p90_load = unname(quantile(loads, 0.9)),
+         max_load = max(loads),
+         sd_load = sd(loads))
+}
+
+simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
+                           plan_names = c("current", "equal", "proportional")) {
+  routes <- sort(unique(info$Route))
+  h <- filter(info, Day.Type == day_type)
+  scheds <- lapply(setNames(plan_names, plan_names),
+                   function(p) make_schedule(info, day_type, p, routes))
+  results <- data.frame()
+  for (day in 1:n_days) {
+    pax <- draw_passengers(h, routes)
+    for (p in plan_names) {
+      results <- rbind(results,
+                       data.frame(day = day, plan = p, score_plan(pax, scheds[[p]])))
+    }
+  }
+  results
+}
+
+
+trips_per_hour <- trips %>%
+  count(Day.Type, hour) %>%
+  left_join(distinct(trips, Date, Day.Type) %>% count(Day.Type, name = "n_days"),
+            by = "Day.Type") %>%
+  mutate(trips_per_day = n / n_days)
+
+# Proxy for buses on the road: runs in progress each hour (a run is a
+# driver/vehicle assignment, so this is "runs", not an official bus count)
+runs <- trips %>%
+  group_by(Date, Day.Type, RunId) %>%
+  summarise(run_start = min(Start.Time), run_end = max(End.Time), .groups = "drop")
+
+midnight <- force_tz(as_datetime(runs$Date), "America/New_York")
+runs$s <- as.numeric(difftime(runs$run_start, midnight, units = "hours"))
+runs$e <- as.numeric(difftime(runs$run_end, midnight, units = "hours"))
+
+runs_in_service <- runs %>%
+  crossing(hr = 0:29) %>%
+  filter(s < hr + 1, e >= hr) %>%
+  count(Date, Day.Type, hr, name = "runs") %>%
+  group_by(Day.Type, hr) %>%
+  summarise(avg_runs = mean(runs), max_runs = max(runs), .groups = "drop")
+
+set.seed(1560)
+sims <- simulate_waits(info, day_type = "Weekday", n_days = 100)
+
+sims %>%
+  group_by(plan) %>%
+  summarise(mean_wait = mean(mean_wait), p90_wait = mean(p90_wait),
+            p90_load = mean(p90_load), max_load = mean(max_load),
+            sd_load = mean(sd_load), missed = mean(missed))
+
+# paired comparison on the same days, like your Week 12 t.test
+paired <- sims %>%
+  select(day, plan, mean_wait) %>%
+  pivot_wider(names_from = plan, values_from = mean_wait) %>%
+  mutate(diff = current - proportional)
+t.test(paired$diff)
