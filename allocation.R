@@ -28,7 +28,9 @@ library(lubridate)
 #'    trips during that hour, number of boardings, trips per day (during the 
 #'    hour), and demand per day for every Route and hour combination
 route_info <- function (trips) {
-  num_days <- trips %>% distinct(Date, Day.Type) %>% count(Day.Type, name = "n_days")
+  num_days <- trips %>% 
+    distinct(Date, Day.Type) %>% 
+    count(Day.Type, name = "n_days")
   
   trips %>%
     group_by(Route, Day.Type, hour) %>%
@@ -41,85 +43,145 @@ route_info <- function (trips) {
     ) 
 }
 
-route_info(trips)
+# route_info(trips)
 
 
-# building the placement table
-info <- route_info(trips) %>%
-  mutate(current = round(trips_per_day)) %>%
-  filter(current > 0)
+#' Building the placement table
+#' 
+#' parameters
 
-groups <- distinct(info, Day.Type, hour)
-allocation <- data.frame()
-
-for (group in seq_len(nrow(groups))) {
-  # routes running in this day type and hour
-  this <- info %>% 
-    filter(Day.Type == groups$Day.Type[group], hour == groups$hour[group])
+allocate_buses <- function(trips) {
+  info <- route_info(trips) %>%
+    mutate(current = round(trips_per_day)) %>%
+    filter(current > 0)
   
-  # print(this)
-  
-  routes <- unique(this$Route)
-  num_route <- length(routes)
-  fleet_size <- sum(this$current)
-  
-  # equal allocation of buses 
-  even <- rep(fleet_size %/% num_route, num_route) +
-    as.numeric(1:num_route <= fleet_size %% num_route)
-  names(even) <- routes
-  
-  # expected boardings per day for each route
-  weight <- sapply(routes, function(r) sum(this$demand_per_day[this$Route == r]))
-  
-  # demand-based split with a floor of 1
-  if (sum(weight) == 0) {
-    demand <- even
-  } else {
-    extra <- fleet_size - num_route # how much we can distribute (give everyone 1)
-    ideal <- extra * weight / sum(weight)
-    demand <- floor(ideal)
-    left <- extra - sum(demand)
-    if (left > 0) {
-      top <- order(ideal - demand, decreasing = TRUE)[1:left]
-      demand[top] <- demand[top] + 1
-    }
-    demand <- demand + 1 # add 1 to all demands
-  }
-  
-  current <- this$current
-  names(current) <- this$Route
-  
-  placements <- list(current = current[routes], equal = even, proportional = demand)
-  
-  # store one row per route and plan
-  for (placement in names(placements)) {
-    allocation <- rbind(allocation, data.frame(
-      Day.Type = groups$Day.Type[group],
-      hour = groups$hour[group], 
-      Route = routes,
-      plan = placement,
-      trips = as.numeric(placements[[placement]]),
-      demand_per_day = this$demand_per_day[match(routes, this$Route)]))
-  }
+  info %>%
+    group_split(Day.Type, hour) %>%
+    map_dfr(allocate_group) %>%
+    pivot_wider(names_from = plan, values_from = trips)
 }
 
-# allocation
+#' split equally
+#'
+equal_split <- function(fleet_size, routes) {
+  num_route <- length(routes)
+  even <- rep(fleet_size %/% num_route, num_route) +
+    as.numeric(seq_len(num_route) <= fleet_size %% num_route)
+  names(even) <- routes
+  even
+}
 
-# one row per route-hour, one column per plan
-info <- allocation %>%
-  pivot_wider(names_from = plan, values_from = trips)
+#' split a fixed fleet proportionally to demand
+#' 
+#' 
+demand_split <- function(fleet_size, routes, weight, fallback) {
+  if (sum(weight) == 0) return(fallback)
+  
+  extra <- fleet_size - length(routes)      # what's left after giving everyone 1
+  ideal <- extra * weight / sum(weight)
+  demand <- floor(ideal)
+  left <- extra - sum(demand)
+  if (left > 0) {                           # largest-remainder rounding
+    top <- order(ideal - demand, decreasing = TRUE)[seq_len(left)]
+    demand[top] <- demand[top] + 1
+  }
+  demand + 1
+}
 
-# info
+#' allocate buses for one day.type
+#' 
+allocate_group <- function(this) {
+  routes <- unique(this$Route)
+  fleet_size <- sum(this$current)
+  
+  even <- equal_split(fleet_size, routes)
+  weight <- sapply(routes, function(r) sum(this$demand_per_day[this$Route == r]))
+  demand <- demand_split(fleet_size, routes, weight, fallback = even)
+  
+  current <- setNames(this$current, this$Route)[routes]
+  placements <- list(current = current, equal = even, proportional = demand)
+  
+  map_dfr(names(placements), function(p) {
+    data.frame(Day.Type = this$Day.Type[1],
+               hour = this$hour[1],
+               Route = routes,
+               plan = p,
+               trips = as.numeric(placements[[p]]),
+               demand_per_day = this$demand_per_day[match(routes, this$Route)])
+  })
+}
 
-# check to see if allocations all have the same number of buses 
-check <- info %>%
+# groups <- distinct(info, Day.Type, hour)
+# allocation <- data.frame()
+
+# for (group in seq_len(nrow(groups))) {
+#   # routes running in this day type and hour
+#   this <- info %>% 
+#     filter(Day.Type == groups$Day.Type[group], hour == groups$hour[group])
+#   
+#   # print(this)
+#   
+#   routes <- unique(this$Route)
+#   num_route <- length(routes)
+#   fleet_size <- sum(this$current)
+#   
+#   # equal allocation of buses 
+#   even <- rep(fleet_size %/% num_route, num_route) +
+#     as.numeric(1:num_route <= fleet_size %% num_route)
+#   names(even) <- routes
+#   
+#   # expected boardings per day for each route
+#   weight <- sapply(routes, function(r) sum(this$demand_per_day[this$Route == r]))
+#   
+#   # demand-based split with a floor of 1
+#   if (sum(weight) == 0) {
+#     demand <- even
+#   } else {
+#     extra <- fleet_size - num_route # how much we can distribute (give everyone 1)
+#     ideal <- extra * weight / sum(weight)
+#     demand <- floor(ideal)
+#     left <- extra - sum(demand)
+#     if (left > 0) {
+#       top <- order(ideal - demand, decreasing = TRUE)[1:left]
+#       demand[top] <- demand[top] + 1
+#     }
+#     demand <- demand + 1 # add 1 to all demands
+#   }
+#   
+#   current <- this$current
+#   names(current) <- this$Route
+#   
+#   placements <- list(current = current[routes], equal = even, proportional = demand)
+#   
+#   # store one row per route and plan
+#   for (placement in names(placements)) {
+#     allocation <- rbind(allocation, data.frame(
+#       Day.Type = groups$Day.Type[group],
+#       hour = groups$hour[group], 
+#       Route = routes,
+#       plan = placement,
+#       trips = as.numeric(placements[[placement]]),
+#       demand_per_day = this$demand_per_day[match(routes, this$Route)]))
+#   }
+# }
+
+# # allocation
+# 
+# # one row per route-hour, one column per plan
+# info <- allocation %>%
+#   pivot_wider(names_from = plan, values_from = trips)
+# 
+# # info
+# 
+# # check to see if allocations all have the same number of buses 
+check <- function(info) {
+  totals <- info %>%
   group_by(Day.Type, hour) %>%
   summarise(current_total = sum(current),
             equal_total = sum(equal),
             proportional_total = sum(proportional),
             .groups = "drop")
-
-all(check$equal_total == check$current_total) # should be true
-all(check$proportional_total == check$current_total) # should be true
-
-min(info$equal, info$proportional) # check that minimum buses should be 1
+  list(equal_ok = all(totals$equal_total == totals$current_total),
+       proportional_ok = all(totals$proportional_total == totals$current_total),
+       min_buses = min(info$equal, info$proportional))
+}
