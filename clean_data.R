@@ -1,37 +1,27 @@
 library(tidyverse)
 library(lubridate)
 
-tz <- "America/New_York"
+#' Read a CSV
+read_text_csv <- function(path) {
+  read_csv(path, col_types = cols(.default = col_character()),
+           na = c("", "NA"), show_col_types = FALSE)
+}
 
-# read ridership as text first so nothing gets mis-typed, blanks become NA
-rid_raw <- read_csv("../data/ridership_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
-cat("Ridership raw rows:", nrow(rid_raw), "\n")
+clean_ridership <- function(path, tz = "America/New_York") {
+  rid_raw <- read_text_csv(path)
 
-# keep only the columns we need, then convert types and standardize Route
-rid <- rid_raw %>%
+  rid_raw %>%
   select(Ride.ID, Date, Route, Trip, Direction, RunId, Time, Day.of.Week, Ride.Count) %>%
   mutate(
     Date = ymd(Date),
     Time = ymd_hms(Time, tz = tz, quiet = TRUE),
     Route = str_to_upper(str_squish(Route)),
     Trip = str_squish(Trip),
-    Ride.Count = as.integer(Ride.Count)
-  )
-
-# # how many missing values are in each key column
-# rid %>% summarise(across(c(Ride.ID, Date, Route, Trip, Time, Ride.Count), ~ sum(is.na(.x)))) %>% print()
-# 
-# # duplicate boarding IDs (should be 0) and Ride.Count values (should all be 1)
-# cat("Duplicate Ride.IDs:", sum(duplicated(rid$Ride.ID)), "\n")
-# print(table(rid$Ride.Count, useNA = "ifany"))
-# print(range(rid$Date, na.rm = TRUE))
-
-# drop rows missing a key, drop duplicate Ride.IDs
-rid_clean <- rid %>%
+    Ride.Count = as.integer(Ride.Count)) %>%
   filter(!is.na(Date), !is.na(Route), !is.na(Trip), !is.na(Time)) %>%
   distinct(Ride.ID, .keep_all = TRUE) %>%
   filter(Ride.Count == 1)
-cat("Ridership rows kept:", nrow(rid_clean), "of", nrow(rid), "\n")
+}
 
 # now the OTP file, same idea
 otp_raw <- read_csv("../data/otp_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
