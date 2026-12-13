@@ -73,7 +73,7 @@ score_plan <- function(passengers, bus_sched) {
 #' 
 #' @return ... 
 simulate_waits <- function(info, day_type = "Weekday", n_days = 100,
-                           plan_names = c("current", "equal", "proportional")) {
+                           plan_names = c("current", "equal", "proportional", "greedy")) {
   routes <- sort(unique(info$Route))
   h <- filter(info, Day.Type == day_type)
   schedules <- lapply(setNames(plan_names, plan_names),

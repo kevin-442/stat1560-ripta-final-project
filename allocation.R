@@ -88,6 +88,21 @@ demand_split <- function(fleet_size, routes, weight, fallback) {
   demand + 1
 }
 
+# split a fixed fleet greedily to minimize total waiting time
+greedy_split <- function(fleet_size, routes, weight, fallback) {
+  if (sum(weight) == 0) return(fallback)
+  
+  alloc <- rep(1, length(routes))
+  names(alloc) <- routes
+  
+  for (i in seq_len(fleet_size - length(routes))) {
+    gain <- weight / (alloc * (alloc + 1))
+    best <- which.max(gain)
+    alloc[best] <- alloc[best] + 1
+  }
+  alloc
+}
+
 #' allocate buses for one day.type
 #' 
 allocate_group <- function(this) {
@@ -97,9 +112,10 @@ allocate_group <- function(this) {
   even <- equal_split(fleet_size, routes)
   weight <- sapply(routes, function(r) sum(this$demand_per_day[this$Route == r]))
   demand <- demand_split(fleet_size, routes, weight, fallback = even)
+  greedy <- greedy_split(fleet_size, routes, weight, fallback = even)   # new
   
   current <- setNames(this$current, this$Route)[routes]
-  placements <- list(current = current, equal = even, proportional = demand)
+  placements <- list(current = current, equal = even, proportional = demand, greedy = greedy)
   
   map_dfr(names(placements), function(p) {
     data.frame(Day.Type = this$Day.Type[1],
@@ -180,8 +196,10 @@ check <- function(info) {
   summarise(current_total = sum(current),
             equal_total = sum(equal),
             proportional_total = sum(proportional),
+            greedy_total = sum(greedy),
             .groups = "drop")
   list(equal_ok = all(totals$equal_total == totals$current_total),
        proportional_ok = all(totals$proportional_total == totals$current_total),
+       greedy_ok = all(totals$greedy_total == totals$current_total),
        min_buses = min(info$equal, info$proportional))
 }
