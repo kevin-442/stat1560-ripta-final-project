@@ -69,8 +69,16 @@ allocate_buses <- function(trips) {
     pivot_wider(names_from = plan, values_from = trips)
 }
 
-#' split equally
+#' Split a fixed number of trips (buses) equally across routes
 #'
+#' @description Assigns each route the same number of trips, distributing any 
+#'    remainder one trip at a time in the order they appear in routes
+#'
+#' @param fleet_size The total number of buses to allocate, a nonnegative integer
+#' @param routes A vector containing the routes that will receive trips
+#'
+#' @return A vector of allocations, named with the corresponding routes.
+#'    The number of buses should sum up to fleet_size 
 equal_split <- function(fleet_size, routes) {
   num_route <- length(routes)
   even <- rep(fleet_size %/% num_route, num_route) +
@@ -79,9 +87,20 @@ equal_split <- function(fleet_size, routes) {
   even
 }
 
-#' split a fixed fleet proportionally to demand
-#' 
-#' 
+#' Split a fixed number of trips in proportion to passenger demand
+#'
+#' @description Assigns each route the number of trips proportional to their 
+#'    demand, making sure to assign at least one trip to each route
+#'
+#' @param fleet_size The total number of buses to allocate, a nonnegative integer
+#' @param routes A vector containing the routes that will receive trips
+#' @param weight A vector containing the demand weight (positive numbers) for
+#'    each route, in the same order as they appear in routes
+#' @param fallback A vector to return, usually equal split, when the weights 
+#'    sum to zero
+#'
+#' @return A vector containing the number of trips allocated to each route, in 
+#'  the same order as they appear in routes 
 demand_split <- function(fleet_size, routes, weight, fallback) {
   if (sum(weight) == 0) return(fallback)
   
@@ -96,7 +115,20 @@ demand_split <- function(fleet_size, routes, weight, fallback) {
   demand + 1
 }
 
-# split a fixed fleet greedily to minimize total waiting time
+#' Split a fixed number of trips using a greedy method to minimize total wait time
+#'
+#' @description Starts by assigning one trip to each route, then repeatedly assigns the
+#'    next trip to the route with the largest current marginal score.
+#'
+#' @param fleet_size The total number of buses to allocate, a nonnegative integer
+#' @param routes A vector containing the routes that will receive trips
+#' @param weight A vector containing the demand weight (positive numbers) for
+#'    each route, in the same order as they appear in routes
+#' @param fallback A vector to return, usually equal split, when the weights 
+#'    sum to zero
+#'
+#' @return A vector containing the number of trips allocated to each route, in 
+#'  the same order as they appear in routes 
 greedy_split <- function(fleet_size, routes, weight, fallback) {
   if (sum(weight) == 0) return(fallback)
   
@@ -113,6 +145,19 @@ greedy_split <- function(fleet_size, routes, weight, fallback) {
 
 #' allocate buses for one day.type
 #' 
+#' Create allocation plans for one day type/hour group
+#' 
+#' @description Calculates the current, equal, demand-proportional, and greedy 
+#'    allocations for the routes represented in a single day-type/hour group
+#'    
+#' @param this A data frame containing the rows for one Day.Type and one
+#'    hour, with at least Day.Type, hour, Route, current, and
+#'    demand_per_day columns. Each row should represent one route
+#'    
+#' @return A data frame in long format with one row per route and allocation
+#'   plan. It contains Day.Type, hour, Route, plan, trips, and
+#'   demand_per_day. The plan column identifies current, equal,
+#'   proportional, or greedy
 allocate_group <- function(this) {
   routes <- unique(this$Route)
   fleet_size <- sum(this$current)
