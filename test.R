@@ -148,4 +148,40 @@ test_that("score_plan works as intended", {
   expect_equal(scores2$max_load, 2) # first bus carries two riders
   expect_equal(scores2$mean_wait, (30 + 15 + 30) / 3) # 8:00 -> 30, 8:15 -> 15, 9:00 -> 30
   expect_equal(scores2$sd_load, sd(c(2, 1)))
+  
+  # more tests 
+  set.seed(1560)
+  sched <- data.frame(rid = rep(1:3, each = 4), 
+                      key = rep(1:3, each = 4) * 1000 + rep(c(8.1, 8.4, 8.6, 8.9), 3))
+  pass <- data.frame(rid = sample(1:3, 500, replace = TRUE), t = runif(500, 8, 9)) %>%
+    mutate(key = rid * 1000 + t)
+  test3 <- score_plan(pass, sched)
+  
+  expect_gte(test3$mean_wait, 0)
+  expect_lte(test3$p90_wait, 18) # the longest gap between buses is 0.3 h = 18 min
+  expect_gt(test3$missed, 0) # riders arriving after 8:54 have no bus left on their route
+  expect_lt(test3$missed, 500) # very rare, almost impossible for 500 to miss the buses
 })
+
+# info table with 12 total rows
+sim_info <- data.frame(
+  Day.Type = rep(c("Weekday", "Weekend"), each = 6),
+  Route = rep(rep(c("A", "B"), each = 3), 2),
+  hour = rep(8:10, 4),
+  demand_per_day = c(rep(50, 3), rep(10, 3), rep(1000, 6)),
+  current = c(3, 3, 3, 1, 1, 1, 3, 3, 3, 1, 1, 1),
+  equal = c(2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2),
+  proportional = c(3, 3, 3, 1, 1, 1, 3, 3, 3, 1, 1, 1))
+
+test_that("simulate_waits returns one row per day and plan", {
+  set.seed(1560)
+  simulation <- simulate_waits(sim_info, "Weekday", n_days = 20, plan_names = c("current", "equal", "proportional"))
+  
+  # total rows should be number of days times the number of plans we have
+  expect_equal(nrow(simulation), 20 * 3) 
+  
+  expect_setequal(simulation$plan, c("current", "equal", "proportional"))
+  expect_equal(sort(unique(simulation$day)), 1:20)
+  expect_true(all(c("mean_wait", "p90_wait", "max_load", "sd_load", "missed") %in% names(simulation)))
+})
+
