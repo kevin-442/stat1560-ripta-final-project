@@ -1,17 +1,30 @@
 library(tidyverse)
-library(lubridate)
 
 #' Read a CSV
+#' 
+#' @description Reads only the request column and keep every one
+#' as character, so nothing is mis-typed. Blank cells and NA become
+#' missing values.
+#' 
+#' @param path Path to the CSV file
+#' @param cols_needed Character vector of the column names to read
+#'
+#' @return A tibble of character columns, one for each name in `cols_needed` 
 read_text_csv <- function(path, cols_needed) {
   read_csv(path, col_select = all_of(cols_needed),
-           col_types = cols(.default = col_character()),
-           na = c("", "NA"), show_col_types = FALSE)
+           col_types = cols(.default = col_character()))
 }
 
 #' Clean the ridership file
-#' 
-#' @param path - This is the path to the ridership CSV
-#' @return - 
+#'
+#' @description Standardizes Route and Trip, drops rows missing a key, 
+#' drops duplicate Ride.IDs and rows where Ride.Count is not 1, 
+#' then sums boardings up to the trip level.
+#'
+#' @param path Path to the ridership CSV
+#'
+#' @return A dataframe with one row per dated trip (Date, Route, Trip) 
+#' and its total number of Boardings
 clean_ridership <- function(path) {
   read_text_csv(path, c("Ride.ID", "Date", "Route", "Trip", "Ride.Count")) %>%
   mutate(
@@ -28,7 +41,15 @@ clean_ridership <- function(path) {
 
 #' Clean the on-time-performance file and collapse it to
 #' one row per dated trip
-clean_otp <- function(path, tz = "America/New_York") {
+#' 
+#' @description Standardizes Route and Trip, drops rows missing a key, and
+#'    collapses the timepoint rows to one row per dated trip. 
+#'
+#' @param path Path to the on-time-performance (OTP) CSV
+#'
+#' @return A dataframe with one row per dated trip including date, route, trip, 
+#' the hour the trip starts, and Day.Type ("Weekday" or "Weekend")
+clean_otp <- function(path) {
   read_text_csv(path, c("Date", "Route", "Trip", "Stop.Sequence",
                         "Scheduled.Time")) %>%
   mutate(
@@ -36,7 +57,7 @@ clean_otp <- function(path, tz = "America/New_York") {
     Route = str_to_upper(str_squish(Route)),
     Trip = str_squish(Trip),
     Stop.Sequence = as.integer(Stop.Sequence),
-    Scheduled.Time = ymd_hms(Scheduled.Time, tz = tz, quiet = TRUE)) %>%  
+    Scheduled.Time = ymd_hms(Scheduled.Time, quiet = TRUE)) %>%  
     filter(!is.na(Date), !is.na(Route), !is.na(Trip), 
            !is.na(Stop.Sequence), !is.na(Scheduled.Time)) %>%
     group_by(Date, Route, Trip) %>%
@@ -51,39 +72,17 @@ clean_otp <- function(path, tz = "America/New_York") {
 
 #' Build the clean trip level data set
 #' 
-#' 
-clean_data <- function(rid_path, otp_path, tz = "America/New_York") {
-  clean_otp(otp_path, tz) %>%
+#' @description Joins the cleaned ridership counts onto the scheduled trips.
+#'    Every scheduled trip is kept, such that trips with no ridership records 
+#'    get 0 boardings.
+#'
+#' @param rid_path Path to the ridership CSV
+#' @param otp_path Path to the on-time-performance (OTP) CSV
+#'
+#' @return A dataframe with one row per scheduled trip: Date, Route, Trip,
+#'    hour, Day.Type, and Boardings
+clean_data <- function(rid_path, otp_path) {
+  clean_otp(otp_path) %>%
     left_join(clean_ridership(rid_path), by = c("Date", "Route", "Trip")) %>%
     mutate(Boardings = replace_na(Boardings, 0L))
 }
-
-# cat("OTP unique dated trips:", nrow(otp_trips), "\n")
-# 
-# # sum boardings up to the trip level so it matches the OTP level before joining
-# rid_trips <- rid_clean %>%
-#   group_by(Date, Route, Trip) %>%
-#   summarise(Boardings = sum(Ride.Count, na.rm = TRUE), .groups = "drop")
-# 
-# # # every ridership trip should exist in OTP, this shows any that don't
-# # unmatched <- anti_join(rid_trips, otp_trips, by = c("Date", "Route", "Trip"))
-# # cat("Ridership trips with no OTP match:", nrow(unmatched), "\n")
-# 
-# # keep every scheduled trip; trips with no ridership rows get NA
-# trips <- otp_trips %>%
-#   left_join(rid_trips, by = c("Date", "Route", "Trip")) %>%
-#   mutate(has_ridership_record = !is.na(Boardings))
-# 
-# # demand (boardings) and supply (trips) by route, day type, and time period
-# route_period <- trips %>%
-#   group_by(Route, Day.Type) %>%
-#   summarise(
-#     Trips = n(),
-#     Trips.w.Data = sum(has_ridership_record),
-#     Boardings = sum(Boardings, na.rm = TRUE),
-#     Boardings.per.Trip = Boardings / pmax(Trips.w.Data, 1),
-#     .groups = "drop"
-#   )
-# 
-# # write_csv(trips, "trips_clean.csv")
-# # write_csv(route_period, "route_period_summary.csv")
