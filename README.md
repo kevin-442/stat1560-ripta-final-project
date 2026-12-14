@@ -139,6 +139,7 @@ We organized the project as a pipeline. We started with cleaning the data, then 
 ## Contributions
 
 Kevin: worked on significant parts clean_data.R and visualization.R, added greedy tests to test.R, separated code into individual r scripts
+
 Ian: worked on significant parts of simulation.R and test.R, cleaned up the allocation, and simulation codes
 
 We worked together on planning, the slides, analysis.R and allocation.R. We split up the allocation functions
