@@ -131,9 +131,10 @@ check(info)
 
 ## How we developed the design
 
-## Student Contributions
+## Contributions
 
-Lord Kevin: majority of clean_data.R and visualization.R
+Lord Kevin: Did a majority of the data cleaning, in clean_data.R, and data visualization, in visualization.R
 
-Lord Ian: majority of simulation.R and test.R
-worked together on analysis.R and allocation.R
+Lord Ian: Did a majority of the simulation functions, in simulation.R, and test checks, in test.R
+
+We worked together on most other things in the project, such as the allocation.R and analysis.R files
