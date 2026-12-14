@@ -1,80 +1,132 @@
-# Final Project
+# RIPTA Bus Trip Allocation
 
-## RIPTA Bus Trip Allocation
+## Purpose
 
-Public transit agencies have a limited number of bus trips to divide among their routes. Where those trips go affects how long riders wait and how crowded buses are.
+Transit agencies have a limited number of bus trips to divide among their routes. Where those trips go affects how long riders wait and how crowded buses get. Sending more trips to busy routes serves more riders, but can leave quieter routes with infrequent service.
 
-One thing to consider is how to balance  demand and coverage. Sending more trips to busy routes serves more riders, but can leave riders on quieter routes with less frequent service.
+This project compares ways of making that trade-off for Rhode Island Public Transit Authority (RIPTA) routes, currently using **simulated** ridership and on-time performance data. For each day type and hour, every plan uses the same total number of trips and only changes which routes get them.
 
-One simple approach is to divide trips equally among routes. Another is to divide them in proportion to boardings.
+| Plan | How trips are divided |
+|------------------------------------|------------------------------------|
+| `current` | Average scheduled trips per day, rounded to a whole number |
+| `equal` | As evenly as possible across routes |
+| `proportional` | One trip per route, then the rest by share of boardings |
+| `greedy` | One trip per route, then one at a time to the route where it most reduces estimated waiting |
 
-This repository compares these approaches for Rhode Island Public Transit Authority (RIPTA) routes, currently using simulated ridership and on-time performance data. For each day type and hour, we keep the total number of trips the same and divide them using three plans:
+We then simulate rider arrivals over 100 days, separately for weekdays and weekends, and compare waiting times, boardings per bus and missed riders.
 
-- `current`: average scheduled trips per day, rounded to a whole number.
-- `equal`: trips split as evenly as possible across routes.
-- `proportional`: one trip per route, then the rest split by share of boardings.
-- `greedy`: one trip per route, then repeatedly assigns to route with the largest current marginal score
+## File structure
 
-We then simulate rider arrivals on 100 weekdays and weekends, and compare wait times, riders boarding each bus, and missed riders across the plans.
+```         
+.
+├── clean_data.R # cleans the raw data into one row per dated trip
+├── allocation.R # builds the four allocation plans
+├── simulation.R # simulates riders and scores each plan
+├── visualization.R # plots comparing the plans
+├── analysis.R # runs the whole pipeline
+├── test/ # testthat unit tests
+├── figures/ # saved plots
+└── README.md
+```
 
-## Repository Structure
+### Main functions
 
-- clean_data.R: cleans the raw data and joins it into one row per scheduled trip
-- allocation.R: functions that help allocate trips based on different plans
-- simulation.R: functions that help simulate and score bus and passenger arrivals
-- analysis.R: trip allocation, simulation and comparison of plans
-- visualization.R: 
-- test.R: 
-- 
-- README.md
+| File | Function | What it does |
+|------------------------|------------------------|------------------------|
+| `clean_data.R` | `clean_data()` | Reads the two raw CSV files and returns the cleaned trips |
+| `allocation.R` | `route_info()` | Average trips and boardings per day by route, day type and hour |
+|  | `equal_split()`, `demand_split()`, `greedy_split()` | Divide a fleet among routes |
+|  | `allocate_group()` | All four plans for one day type and hour |
+|  | `allocate_buses()` | All four plans for every route and hour |
+|  | `check()` | Confirms the plans use the same number of trips |
+| `simulation.R` | `make_schedule()` | Spaces each route's trips evenly within the hour |
+|  | `draw_passengers()` | Simulates one day of rider arrivals |
+|  | `score_plan()` | Puts riders on the next bus and measures waits and loads |
+|  | `simulate_waits()` | Scores every plan over many days, using the same riders |
+|  | `summarise_sims()` | Averages each measure by plan |
+|  | `compare_plans()` | Paired t-test on daily mean wait |
+| `visualization.R` | `plot_metrics()` | Boxplots of each measure by plan |
+|  | `plot_tradeoff()` | Waiting time against crowding |
+|  | `plot_paired_diff()` | Daily difference in mean wait between two plans |
+|  | `plot_allocation()` | Trips per hour by plan for selected routes |
 
-## Functions
+## Setup
 
-`clean_data.R`
+Install the required packages:
 
-- This script has no functions. It produces `trips` (one row per dated trip) and `route_period` (boardings per trip by route and day type).
-
-`allocation.R`
-
-- `route_info()` calculates average trips and boardings per day for each route, day type, and hour
-- `allocate_group()` finds the amount of trips given to every route/hour group across all four plans for that group
-- `allocate_buses()` creates a table with one row per route/hour and one column per plan
-- `equal_split()` splits a fixed number of trips as evenly as possible across all routes
-- `demand_split()` splits an a fixed number of trips across all routes in proportion with their demand, with a floor of 1
-- `greedy_split()` splits a fixed number of trips across all routes that minimize total expected waiting
-
-`simulation.R`
-
-- `make_schedule()` spaces each route's trips evenly within the hour for one plan
-- `draw_passengers()` simulates one day of passenger arrivals, for every hour/route grouping
-- `score_plan()` assigns riders to the next bus on their route and calculates wait, boarding and missed-rider measures
-- `simulate_waits()` runs `score_plan()` for each plan over many simulated days, using the same riders for every plan
-- `summarise_sims()` takes in the simulation results and finds the average of each measure by plan
-- `compare_plans()` takes in the simulation results and conducts paired t-test on the difference in mean wait times
-
-## Set up your environment
-
-Run this code to install necessary packages:
-
-```r
+``` r
 install.packages(c("tidyverse", "lubridate", "testthat"))
 ```
 
-Update the file paths in `clean_data.R` to where your data files are:
+Place the two data files in a `data/` folder in the project root:
 
-```r
-rid_raw <- read_csv("ridership_simulated.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
-otp_raw <- read_csv("otp_simulated.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+```         
+data/ridership_simulated.csv
+data/otp_simulated.csv
 ```
 
-To run the analysis, open the project in RStudio and run
+## Demo
 
-```r
+Run these from the project root:
+
+``` r
+source("clean_data.R")
+source("allocation.R")
+source("simulation.R")
+source("visualization.R")
+ 
+trips <- clean_data("data/ridership_simulated.csv",
+                    "data/otp_simulated.csv")
+info <- allocate_buses(trips) # one column of trips per plan
+ 
+set.seed(1560)
+sims <- simulate_waits(info, day_type = "Weekday", n_days = 10)
+ 
+summarise_sims(sims)# average results by plan
+compare_plans(sims, "greedy", "proportional") # paired t-test
+plot_tradeoff(sims)
+```
+
+To run the full analysis for weekdays and weekends:
+
+``` r
 source("analysis.R", print.eval = TRUE)
 ```
 
-To run the tests, open the project in R and run
+## Running the checks
 
-```r
-source("tests/test_bikes.R")
+### Unit tests
+
+From the project root:
+
+``` r
+testthat::test_dir("test")
 ```
+
+The tests use small made-up inputs. They verify that:
+
+- **Summaries:** trips, boardings and daily averages are correct for weekdays and weekends.
+- **Allocation:** each split gives the expected trip counts, including with zero demand, one route or no spare buses. The four plans use the same total.
+- **Greedy:** matches a hand calculation and a brute-force search for the smallest sum of demand / trips.
+- **Schedules and riders:** buses are evenly spaced, and riders arrive on the right route in the right hour.
+- **Scoring:** waiting times, missed riders and bus loads match worked examples.
+- **Simulation:** there is one result per day and plan.
+
+`clean_data()`, `summarise_sims()`, `compare_plans()` and the plotting functions don't have tests yet.
+
+### Allocation check on the real pipeline
+
+``` r
+check(info)
+```
+
+`equal_ok`, `proportional_ok` and `greedy_ok` should be `TRUE`, meaning each plan uses the same number of trips as `current` in every hour. `min_buses` is the smallest number of trips the equal or proportional plan gives any route, and should be at least 1.
+
+## Limitations
+
+- The data are simulated, so results don't describe actual RIPTA service.
+- Riders arrive at random within each hour, and buses are evenly spaced.
+- Bus capacity and riders getting off aren't modeled. "Maximum load" means boardings on the busiest bus.
+- The greedy plan minimizes a simplified estimate of waiting, one hour at a time.
+
+## How we developed the design
