@@ -136,10 +136,11 @@ We chose the current schedule as our baseline and compared it with equal, propor
 
 We organized the project as a pipeline. We started with cleaning the data, then allocating trips, simulating riders and visualizing the results. Keeping these steps in separate files made the code easier to divide, test and review. As the project developed, we revised our functions and added tests to check them against hand calculations and edge cases.
 
-## Student Contributions
+## Contributions
 
 Kevin: worked on significant parts clean_data.R and visualization.R, added greedy tests to test.R, separated code into individual r scripts
 Ian: worked on significant parts of simulation.R and test.R, cleaned up the allocation, and simulation codes
 
 We worked together on planning, the slides, analysis.R and allocation.R. We split up the allocation functions
 with Kevin working on greedy and Ian working on the proportional demand based allocations. We both troubleshooted a lot of Github errors together.
+
