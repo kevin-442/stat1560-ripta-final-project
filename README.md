@@ -7,7 +7,7 @@ Transit agencies have a limited number of bus trips to divide among their routes
 This project compares ways of making that trade-off for Rhode Island Public Transit Authority (RIPTA) routes, currently using **simulated** ridership and on-time performance data. For each day type and hour, every plan uses the same total number of trips and only changes which routes get them.
 
 | Plan | How trips are divided |
-|------------------------------------|------------------------------------|
+|----|----|
 | `current` | Average scheduled trips per day, rounded to a whole number |
 | `equal` | As evenly as possible across routes |
 | `proportional` | One trip per route, then the rest by share of boardings |
@@ -32,7 +32,7 @@ We then simulate rider arrivals over 100 days, separately for weekdays and weeke
 ### Main functions
 
 | File | Function | What it does |
-|------------------------|------------------------|------------------------|
+|----|----|----|
 | `clean_data.R` | `clean_data()` | Reads the two raw CSV files and returns the cleaned trips |
 | `allocation.R` | `route_info()` | Average trips and boardings per day by route, day type and hour |
 |  | `equal_split()`, `demand_split()`, `greedy_split()` | Divide a fleet among routes |
@@ -130,9 +130,16 @@ check(info)
 - The greedy plan minimizes a simplified estimate of waiting, one hour at a time.
 
 ## How we developed the design
+We started with a question we both found interesting. If a transit agency has a fixed number of bus trips, how should it divide them among routes? We talked through what a good allocation should do, and settled on comparing waiting time, crowding and missed riders.
+
+We chose the current schedule as our baseline and compared it with equal, proportional and greedy plans. To keep the comparison fair, every plan uses the same number of trips for each day type and hour, and is tested on the same simulated riders.
+
+We organized the project as a pipeline. We started with cleaning the data, then allocating trips, simulating riders and visualizing the results. Keeping these steps in separate files made the code easier to divide, test and review. As the project developed, we revised our functions and added tests to check them against hand calculations and edge cases.
 
 ## Student Contributions
 
-Lord Kevin: majority of clean_data.R and visualization.R
-Lord Ian: majority of simulation.R and test.R
-worked together on analysis.R and allocation.R
+Kevin: worked on significant parts clean_data.R and visualization.R, added greedy tests to test.R, separated code into individual r scripts
+Ian: worked on significant parts of simulation.R and test.R, cleaned up the allocation, and simulation codes
+
+We worked together on planning, the slides, analysis.R and allocation.R. We split up the allocation functions
+with Kevin working on greedy and Ian working on the proportional demand based allocations. We both troubleshooted a lot of Github errors together.
