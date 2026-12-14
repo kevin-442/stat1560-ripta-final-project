@@ -37,8 +37,8 @@ We then simulate rider arrivals on 100 weekdays and weekends, and compare wait t
 - `allocate_group()` finds the amount of trips given to every route/hour group across all four plans for that group
 - `allocate_buses()` creates a table with one row per route/hour and one column per plan
 - `equal_split()` splits a fixed number of trips as evenly as possible across all routes
-- `demand_split()` splits an a fixed number of trips across routes in proportion with their demand, with a floor of 1
-- `greedy_split()` splits a fixed number of trips across route that minimize total expected waiting
+- `demand_split()` splits an a fixed number of trips across all routes in proportion with their demand, with a floor of 1
+- `greedy_split()` splits a fixed number of trips across all routes that minimize total expected waiting
 
 `simulation.R`
 
@@ -54,18 +54,24 @@ We then simulate rider arrivals on 100 weekdays and weekends, and compare wait t
 Run this code to install necessary packages:
 
 ```r
-install.packages("tidyverse")
+install.packages(c("tidyverse", "lubridate", "testthat"))
 ```
 
 Update the file paths in `clean_data.R` to where your data files are:
 
 ```r
-rid_raw <- read_csv("ridership_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
-otp_raw <- read_csv("otp_simulated_january.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+rid_raw <- read_csv("ridership_simulated.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
+otp_raw <- read_csv("otp_simulated.csv", col_types = cols(.default = col_character()), na = c("", "NA"))
 ```
 
 To run the analysis, open the project in RStudio and run
 
 ```r
 source("analysis.R", print.eval = TRUE)
+```
+
+To run the tests, open the project in R and run
+
+```r
+source("tests/test_bikes.R")
 ```
