@@ -3,8 +3,8 @@ source("allocation.R")
 source("simulation.R")
 source("visualization.R")
 
-trips <- clean_data("data/ridership_simulated_january.csv",
-                    "data/otp_simulated_january.csv")
+trips <- clean_data("data/ridership_simulated.csv",
+                    "data/otp_simulated.csv")
 
 info <- allocate_buses(trips)
 check(info)
@@ -52,6 +52,5 @@ plot_metrics(sims_we)
 plot_tradeoff(sims_we)
 plot_paired_diff(sims_we, "current", "proportional")
 plot_paired_diff(sims_we, "greedy", "proportional")
-plot_allocation(info)
+plot_allocation(info, day_type = "Weekend")
 ggsave("figures/weekend_metrics.png", plot_metrics(sims_we), width = 9, height = 6)
-
