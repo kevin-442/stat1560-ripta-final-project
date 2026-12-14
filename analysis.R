@@ -31,7 +31,7 @@ plot_tradeoff(sims)
 plot_paired_diff(sims, "current", "proportional")
 plot_paired_diff(sims, "greedy", "proportional")
 plot_allocation(info)
-ggsave("figures/metrics.png", plot_metrics(sims), width = 9, height = 6)
+ggsave("figures/weekday_metrics.png", plot_metrics(sims), width = 9, height = 6)
 
 # ==== Tests for Weekends ==== #
 sims_we <- simulate_waits(info, day_type = "Weekend", n_days = 100)
@@ -53,5 +53,5 @@ plot_tradeoff(sims_we)
 plot_paired_diff(sims_we, "current", "proportional")
 plot_paired_diff(sims_we, "greedy", "proportional")
 plot_allocation(info)
-ggsave("figures/metrics.png", plot_metrics(sims_we), width = 9, height = 6)
+ggsave("figures/weekend_metrics.png", plot_metrics(sims_we), width = 9, height = 6)
 
