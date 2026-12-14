@@ -107,14 +107,11 @@ The tests use small made-up inputs. They verify that:
 
 - **Summaries:** trips, boardings and daily averages are correct for weekdays and weekends.
 - **Allocation:** each split gives the expected trip counts, including with zero demand, one route or no spare buses. The four plans use the same total.
-- **Greedy:** matches a hand calculation and a brute-force search for the smallest sum of demand / trips.
 - **Schedules and riders:** buses are evenly spaced, and riders arrive on the right route in the right hour.
 - **Scoring:** waiting times, missed riders and bus loads match worked examples.
 - **Simulation:** there is one result per day and plan.
 
-`clean_data()`, `summarise_sims()`, `compare_plans()` and the plotting functions don't have tests yet.
-
-### Allocation check on the real pipeline
+Allocation check on the real pipeline
 
 ``` r
 check(info)
@@ -127,9 +124,12 @@ check(info)
 - The data are simulated, so results don't describe actual RIPTA service.
 - Riders arrive at random within each hour, and buses are evenly spaced.
 - Bus capacity and riders getting off aren't modeled. "Maximum load" means boardings on the busiest bus.
-- The greedy plan minimizes a simplified estimate of waiting, one hour at a time.
+- Actual bus delays, traffic conditions, and vehicle capacity are not modeled
+- Bus departures are evenly spaced within each hour
+- We simplify groups into just weekends and weekdays.
 
 ## How we developed the design
+
 We started with a question we both found interesting. If a transit agency has a fixed number of bus trips, how should it divide them among routes? We talked through what a good allocation should do, and settled on comparing waiting time, crowding and missed riders.
 
 We chose the current schedule as our baseline and compared it with equal, proportional and greedy plans. To keep the comparison fair, every plan uses the same number of trips for each day type and hour, and is tested on the same simulated riders.
@@ -142,6 +142,4 @@ Kevin: worked on significant parts clean_data.R and visualization.R, added greed
 
 Ian: worked on significant parts of simulation.R and test.R, cleaned up the allocation, and simulation codes
 
-We worked together on planning, the slides, analysis.R and allocation.R. We split up the allocation functions
-with Kevin working on greedy and Ian working on the proportional demand based allocations. We both troubleshooted a lot of Github errors together.
-
+We worked together on planning, the slides, analysis.R and allocation.R. We split up the allocation functions with Kevin working on greedy and Ian working on the proportional demand based allocations. We both troubleshooted a lot of Github errors together.
