@@ -130,3 +130,9 @@ check(info)
 - The greedy plan minimizes a simplified estimate of waiting, one hour at a time.
 
 ## How we developed the design
+
+## Student Contributions
+
+Lord Kevin: majority of clean_data.R and visualization.R
+Lord Ian: majority of simulation.R and test.R
+worked together on analysis.R and allocation.R
