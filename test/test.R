@@ -1,6 +1,22 @@
-source("clean_data.R")
-source("allocation.R")
-source("simulation.R")
+library(tidyverse)
+library(lubridate)
+library(testthat)
+
+if (file.exists("clean_data.R")) {
+  source("clean_data.R")
+} else {
+  source("../clean_data.R")
+}
+if (file.exists("allocation.R")) {
+  source("allocation.R")
+} else {
+  source("../allocation.R")
+}
+if (file.exists("simulation.R")) {
+  source("simulation.R")
+} else {
+  source("../simulation.R")
+}
 
 test_that("route_info computes trips and boardings per day", {
   
@@ -76,6 +92,30 @@ test_that("demand_split works properly (floor, weight-based splitting, e.t.c)", 
   
   # one route
   expect_equal(as.numeric(demand_split(4, "A", c(A = 9), equal_split(4, "A"))), 4)
+})
+
+test_that("allocate_group returns plans with the same total", {
+  this <- data.frame(Day.Type = "Weekday", hour = 8, Route = c("A", "B", "C"),
+                 current = c(4, 2, 1), demand_per_day = c(100, 20, 5))
+  test <- allocate_group(this)
+  
+  expect_equal(nrow(test), 12) # 3 routes x 4 plans = 12
+  expect_setequal(test$plan, c("current", "equal", "proportional", "greedy"))
+  totals <- tapply(test$trips, test$plan, sum)
+  expect_true(all(totals == 7))
+  
+  # hand calculation for the proportional plan: 
+  # give each route 1, split the remaining 4 by demand 
+  # 100:20:5 -> 100/125, 20/125, 5/125 -> multiply by 4 -> 3.2, 0.64, 0.16
+  # Round down: 3, 0, 0, and the leftover trip goes to B 
+  # Add the floor back: 4, 2, 1
+  
+  prop <- filter(test, plan == "proportional")
+  expect_equal(prop$trips[match(c("A", "B", "C"), prop$Route)], c(4, 2, 1))
+  
+  # equal: 7 trips over 3 routes -> 3, 2, 2 (the extra trip goes to the first route)
+  equal <- filter(test, plan == "equal")
+  expect_equal(sort(equal$trips), c(2, 2, 3))
 })
 
 test_that("make_schedule spaces trips evenly inside an hour", {
