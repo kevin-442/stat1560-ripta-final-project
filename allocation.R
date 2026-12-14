@@ -1,21 +1,6 @@
 library(tidyverse)
 library(lubridate)
 
-
-# total_trips = nrow(trips)
-# 
-# Count proportion of trips by each route's share of boarding
-# We can do demand-based distribution and equal distribution of trips
-
-# Maybe add a floor to make sure no routes get 0 buses, even if they have
-# a little amount of riders
-
-# Estimate the amount of people (random) and simulate? Compare our models to 
-# these simulations and see which one has the lowest spread between most and 
-# least "cramped" buses?
-
-# Optimal can be determined by highest number of boardings per trip (i guess)?
-
 #' Summarize trips and boardings by route, day type, and hour
 #' 
 #' @description Counts scheduled trips and boardings for each route, day type, 
@@ -143,16 +128,14 @@ greedy_split <- function(fleet_size, routes, weight, fallback) {
   alloc
 }
 
-#' allocate buses for one day.type
-#' 
 #' Create allocation plans for one day type/hour group
 #' 
 #' @description Calculates the current, equal, demand-proportional, and greedy 
 #'    allocations for the routes represented in a single day-type/hour group
 #'    
 #' @param this A data frame containing the rows for one Day.Type and one
-#'    hour, with at least Day.Type, hour, Route, current, and
-#'    demand_per_day columns. Each row should represent one route
+#'    hour, with Day.Type, hour, Route, current, and demand_per_day as columns. 
+#'    Each row should represent one route
 #'    
 #' @return A data frame in long format with one row per route and allocation
 #'   plan. It contains Day.Type, hour, Route, plan, trips, and
