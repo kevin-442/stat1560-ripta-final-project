@@ -144,6 +144,17 @@ test_that("allocate_group returns plans with the same total", {
   
   # equal: 7 trips over 3 routes, the extra goes to the first route
   expect_equal(trips_for("equal"), c(3, 2, 2))
+  
+  # zero demand 
+  group2 <- data.frame(Day.Type = "Weekday", hour = 8, Route = c("A", "B"),
+                      current = c(2, 3), demand_per_day = c(50, 0))
+  zero_test <- allocate_group(group2)
+  
+  trips_for2 <- function(p) {
+    rows <- filter(zero_test, plan == p)
+    rows$trips[match(group2$Route, rows$Route)]
+  }
+  expect_equal(trips_for2("proportional"), c(4, 1))
 })
 
 
