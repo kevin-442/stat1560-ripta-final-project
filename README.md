@@ -20,9 +20,12 @@ We then simulate rider arrivals on 100 weekdays and weekends, and compare wait t
 ## Repository Structure
 
 - clean_data.R: cleans the raw data and joins it into one row per scheduled trip
+- allocation.R: functions that help allocate trips based on different plans
+- simulation.R: functions that help simulate and score bus and passenger arrivals
 - analysis.R: trip allocation, simulation and comparison of plans
-- ridership_simulated_january.csv: simulated boardings
-- otp_simulated_january.csv: simulated on-time performance
+- visualization.R: 
+- test.R: 
+- 
 - README.md
 
 ## Functions
